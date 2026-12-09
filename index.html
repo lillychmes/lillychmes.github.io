@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily's Spoorrun</title>
+<meta name="claude:search" content="Een endless-runner spel waarin Lily, een blauwgrijze Britse langhaar kat, over drie treinsporen rent. Je swipet of gebruikt de pijltjestoetsen om van spoor te wisselen, over hekjes te springen en onder balken door te duiken, terwijl je gouden visjes verzamelt en treinen ontwijkt. Lijkt op bekende spoor-runner games, met een zonsondergang boven de stad.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: vrolijk, knus, speels
+   IDEA: een arcadekast voor een kattengame op het spoor
+   PICTURE: het spel zelf, met Lily van achteren rennend over de rails bij zonsondergang
+   COLOUR and TYPE: diep pruimpaars, zonsondergangoranje, roze halsband-accent; Baloo 2
+   LAYOUT: kleine titel, spel groot in een behuizing, uitleg eronder */
+:root{color-scheme:light dark;--bg:light-dark(#2a1840,#150c22);--ink:#fff6ec;--orange:#ff8a3d;--pink:#ff6fa3;--gold:#ffd35c;--panel:light-dark(#3b2357,#22143a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:900px;margin:0 auto;padding:14px 16px 8px}
+.top h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.05;font-weight:800}
+.top h1 span{color:var(--pink)}
+.top small{opacity:.75;font-size:14px}
+</style>
+<header class="top">
+  <h1>Lily's <span>Spoorrun</span></h1>
+  <small>Beste: <b id="bestTop">0</b></small>
+</header>
+
+<style>
+.case{max-width:900px;margin:0 auto;padding:0 12px}
+.screen{position:relative;height:min(74vh,640px);min-height:440px;border-radius:26px;overflow:hidden;background:#20143a;box-shadow:0 0 0 6px var(--panel),0 0 0 9px #ff8a3d55,0 24px 60px rgba(0,0,0,.45)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;font-size:22px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.hud div{background:rgba(20,10,40,.45);padding:2px 14px;border-radius:999px}
+.ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:linear-gradient(180deg,rgba(32,16,60,.55),rgba(32,16,60,.85))}
+.ov[hidden]{display:none}
+.ov h2{margin:4px 0;font-size:clamp(32px,7vw,48px);line-height:1.05}
+.ov p{margin:4px 0 14px;max-width:34ch}
+.ov svg{width:min(180px,40vw);height:auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.4))}
+.go{background:var(--gold);color:#2a1840;border:0;border-radius:999px;padding:12px 34px;font-size:22px;font-weight:800;min-height:48px;cursor:pointer;box-shadow:0 5px 0 #c98f1a}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #c98f1a}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.big{font-size:26px;font-weight:800;color:var(--gold)}
+</style>
+<main class="case">
+  <div class="screen" id="screen">
+    <canvas id="cv" aria-label="Spelveld"></canvas>
+    <div class="hud" id="hud" hidden><div id="score">0</div><div>🐟 <span id="fish">0</span></div></div>
+
+    <div class="ov" id="start">
+      <div>
+        <svg viewBox="0 0 200 190" aria-label="Lily de kat">
+          <g fill="#9aa5bb">
+            <path d="M38 70 L30 8 L84 44Z"/><path d="M162 70 L170 8 L116 44Z"/>
+          </g>
+          <path d="M44 58 L38 22 L72 46Z" fill="#f2a9be"/><path d="M156 58 L162 22 L128 46Z" fill="#f2a9be"/>
+          <g fill="#aab4c8">
+            <circle cx="100" cy="100" r="66"/>
+            <circle cx="40" cy="120" r="26"/><circle cx="160" cy="120" r="26"/>
+            <circle cx="56" cy="150" r="24"/><circle cx="144" cy="150" r="24"/><circle cx="100" cy="160" r="28"/>
+          </g>
+          <g fill="#c4cbdb"><circle cx="78" cy="140" r="22"/><circle cx="122" cy="140" r="22"/><circle cx="100" cy="150" r="20"/></g>
+          <g><circle cx="74" cy="98" r="15" fill="#e8902a"/><circle cx="126" cy="98" r="15" fill="#e8902a"/>
+          <ellipse cx="74" cy="100" rx="6" ry="11" fill="#2a1840"/><ellipse cx="126" cy="100" rx="6" ry="11" fill="#2a1840"/>
+          <circle cx="78" cy="93" r="4" fill="#fff"/><circle cx="130" cy="93" r="4" fill="#fff"/></g>
+          <path d="M92 122 h16 l-8 9z" fill="#e88aa4"/>
+          <path d="M100 131 q-8 10 -16 4 M100 131 q8 10 16 4" stroke="#5d6680" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M50 182 q50 18 100 0" stroke="#ff6fa3" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <circle cx="100" cy="186" r="7" fill="#ffd35c"/>
+        </svg>
+        <h2>Lily's Spoorrun</h2>
+        <p>Help Lily, de pluizige Britse langhaar, over het spoor te rennen. Ontwijk treinen en vang zoveel mogelijk visjes!</p>
+        <button class="go" id="play">Spelen</button>
+      </div>
+    </div>
+
+    <div class="ov" id="over" hidden>
+      <div>
+        <h2>Au, Lily botste!</h2>
+        <p>Score <span class="big" id="final">0</span><br>Visjes: <b id="finalFish">0</b> · Beste: <b id="best">0</b></p>
+        <button class="go" id="again">Opnieuw</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<style>
+.help{max-width:900px;margin:0 auto;padding:22px 16px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.help div{background:var(--panel);border-radius:18px;padding:14px 16px}
+.help b{display:block;font-size:18px;color:var(--gold)}
+.help span{font-size:15px;opacity:.85}
+</style>
+<section class="help" aria-label="Besturing">
+  <div><b>Links / rechts</b><span>Swipe opzij of gebruik ← → (A / D) om van spoor te wisselen.</span></div>
+  <div><b>Springen</b><span>Swipe omhoog of ↑ / W / spatie om over rood-witte hekjes te springen.</span></div>
+  <div><b>Duiken</b><span>Swipe omlaag of ↓ / S om onder gele balken door te glijden.</span></div>
+  <div><b>Visjes</b><span>Elk gouden visje is 10 punten. Treinen kun je alleen ontwijken.</span></div>
+</section>
+
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),scr=document.getElementById('screen');
+const $=id=>document.getElementById(id);
+let W=0,H=0,dpr=1;
+function resize(){const r=scr.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+const ro=new ResizeObserver(()=>{resize();if(state!=='play')draw(0);});ro.observe(scr);
+
+let best=0;try{best=+localStorage.getItem('lily-best')||0}catch(e){}
+$('bestTop').textContent=best;
+
+const D=3,ZFAR=60;
+let LW,cx,hy,gy;
+function geo(){LW=Math.min(W*0.27,200);cx=W/2;hy=H*0.30;gy=H*0.9;}
+function P(x,z){const s=D/(Math.max(z,-1.3)+D);return{x:cx+x*LW*s,y:hy+(gy-hy)*s,s};}
+
+// skyline
+const sky=[];{let x=0;while(x<1.2){const w=.03+Math.random()*.06;sky.push({x,w,h:.06+Math.random()*.16,lit:Math.random()});x+=w+.004;}}
+
+let state='start',t=0,dist=0,speed=13,fish=0,objs=[],nextRow=20,shake=0;
+const pl={lane:0,x:0,y:0,vy:0,duck:0};
+
+function reset(){t=0;dist=0;speed=13;fish=0;objs=[];nextRow=25;shake=0;Object.assign(pl,{lane:0,x:0,y:0,vy:0,duck:0});}
+
+function spawnRow(){
+  const z=ZFAR,lanes=[-1,0,1].sort(()=>Math.random()-.5);
+  const free=lanes[0];let maxL=0;
+  // free lane: maybe fish string
+  if(Math.random()<.7)for(let i=0;i<5;i++)objs.push({type:'fish',lane:free,z:z+i*1.6,y:.35});
+  for(const l of lanes.slice(1)){
+    const r=Math.random();
+    if(r<.42){const L=6+Math.random()*7;maxL=Math.max(maxL,L);objs.push({type:'train',lane:l,z,L,col:Math.random()<.5?0:1});
+      if(Math.random()<.5)for(let i=0;i<4;i++)objs.push({type:'fish',lane:l,z:z+1+i*1.6,y:1.75});}
+    else if(r<.62)objs.push({type:'low',lane:l,z});
+    else if(r<.8)objs.push({type:'high',lane:l,z});
+    else if(r<.9)for(let i=0;i<4;i++)objs.push({type:'fish',lane:l,z:z+i*1.6,y:.35});
+  }
+  nextRow=dist+maxL+speed*.75+6+Math.random()*6;
+}
+
+function onTrainTop(){// can Lily stand on a train? only via ramps — kept simple: no
+  return false;}
+
+function update(dt){
+  t+=dt;speed=Math.min(32,13+t*.28);const dz=speed*dt;dist+=dz;
+  if(dist>=nextRow)spawnRow();
+  for(const o of objs)o.z-=dz;
+  objs=objs.filter(o=>o.z+(o.L||0)>-1.5&&!o.gone);
+  // player
+  const dx=pl.lane-pl.x;pl.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*11);
+  if(pl.y>0||pl.vy>0){pl.vy-=8*dt;pl.y+=pl.vy*dt;if(pl.y<=0){pl.y=0;pl.vy=0;}}
+  if(pl.duck>0)pl.duck-=dt;
+  // collisions
+  for(const o of objs){
+    const lx=Math.abs(pl.x-o.lane);
+    if(o.type==='fish'){if(lx<.45&&Math.abs(o.z)<.6&&Math.abs((o.y>1?o.y:.35)-(pl.y+.35))<.7){o.gone=1;fish++;}continue;}
+    if(o.type==='train'){if(lx<.62&&o.z<.35&&o.z+o.L>-.3)return crash();continue;}
+    if(lx<.5&&Math.abs(o.z)<.35){
+      if(o.type==='low'&&pl.y<.22)return crash();
+      if(o.type==='high'&&pl.duck<=0)return crash();
+    }
+  }
+  $('score').textContent=Math.floor(dist)+fish*10;$('fish').textContent=fish;
+}
+
+function crash(){
+  state='over';shake=.4;const sc=Math.floor(dist)+fish*10;
+  if(sc>best){best=sc;try{localStorage.setItem('lily-best',best)}catch(e){}}
+  $('final').textContent=sc;$('finalFish').textContent=fish;$('best').textContent=best;$('bestTop').textContent=best;
+  setTimeout(()=>{$('over').hidden=false;$('again').focus();},450);
+}
+
+// ---------- drawing ----------
+function quad(a,b,c,d,f){ctx.fillStyle=f;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.fill();}
+function up(p,h){return{x:p.x,y:p.y-h*LW*p.s,s:p.s};}
+
+function drawBg(){
+  let g=ctx.createLinearGradient(0,0,0,hy);g.addColorStop(0,'#2b1a5e');g.addColorStop(.6,'#c4507a');g.addColorStop(1,'#ffa65c');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,hy+2);
+  ctx.fillStyle='#ffd77a';ctx.beginPath();ctx.arc(W*.72,hy-8,Math.min(W,H)*.09,Math.PI,0);ctx.fill();
+  for(const b of sky){const x=(b.x-.1)*W*1.1,w=b.w*W,h=b.h*H;ctx.fillStyle='#3a1f55';ctx.fillRect(x,hy-h,w+1,h);
+    if(b.lit>.4){ctx.fillStyle='#ffcf7a';for(let wy=hy-h+6;wy<hy-6;wy+=10)for(let wx=x+4;wx<x+w-4;wx+=9)if((wx*7+wy*3|0)%5<2)ctx.fillRect(wx,wy,3,4);}}
+  // ground
+  g=ctx.createLinearGradient(0,hy,0,H);g.addColorStop(0,'#5a3b5a');g.addColorStop(1,'#3a2638');ctx.fillStyle=g;ctx.fillRect(0,hy,W,H-hy);
+  quad(P(-1.65,ZFAR),P(1.65,ZFAR),P(1.65,-1.3),P(-1.65,-1.3),'#7a6070');
+  // ties
+  ctx.strokeStyle='#4b3442';
+  const off=dist%1.1;
+  for(let z=-1.2;z<ZFAR;z+=1.1){const zz=z-off;const a=P(-1.5,zz),b=P(1.5,zz);ctx.lineWidth=Math.max(1,7*a.s);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  // rails
+  ctx.strokeStyle='#d9d2dc';
+  for(const l of[-1,0,1])for(const o of[-.24,.24]){const a=P(l+o,ZFAR),b=P(l+o,-1.3);ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  // haze
+  g=ctx.createLinearGradient(0,hy,0,hy+(gy-hy)*.25);g.addColorStop(0,'rgba(255,166,92,.55)');g.addColorStop(1,'rgba(255,166,92,0)');ctx.fillStyle=g;ctx.fillRect(0,hy,W,(gy-hy)*.25);
+}
+
+const TC=[['#1f8a8a','#166a6a','#f4e6c8'],['#3c5bd6','#2b43a3','#ffe08a']];
+function drawTrain(o){
+  const zn=Math.max(o.z,-1.2),zf=o.z+o.L,hw=.43,h=1.45,[c1,c2,c3]=TC[o.col];
+  const fl=P(o.lane-hw,zn),fr=P(o.lane+hw,zn),bl=P(o.lane-hw,zf),br=P(o.lane+hw,zf);
+  quad(up(fl,h),up(fr,h),up(br,h),up(bl,h),c2);
+  if(o.lane<0)quad(fr,up(fr,h),up(br,h),br,c2);
+  if(o.lane>0)quad(fl,up(fl,h),up(bl,h),bl,c2);
+  if(o.z<-.3)return;
+  const x=fl.x,w=fr.x-fl.x,yb=fl.y,ht=h*LW*fl.s,y=yb-ht;
+  ctx.fillStyle=c1;ctx.beginPath();ctx.roundRect(x,y,w,ht,w*.12);ctx.fill();
+  ctx.fillStyle=c3;ctx.fillRect(x,y+ht*.62,w,ht*.08);
+  ctx.fillStyle='#1b2446';ctx.beginPath();ctx.roundRect(x+w*.1,y+ht*.14,w*.8,ht*.32,w*.06);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(x+w*.15,y+ht*.18,w*.12,ht*.22);
+  ctx.fillStyle='#ffe9a8';for(const k of[.22,.78]){ctx.beginPath();ctx.arc(x+w*k,y+ht*.82,w*.06,0,7);ctx.fill();}
+}
+function drawLow(o){
+  const a=P(o.lane-.44,o.z),b=P(o.lane+.44,o.z),u=LW*a.s,w=b.x-a.x;
+  ctx.fillStyle='#ddd';ctx.fillRect(a.x+w*.06,a.y-u*.45,w*.06,u*.45);ctx.fillRect(b.x-w*.12,a.y-u*.45,w*.06,u*.45);
+  const y=a.y-u*.42,hh=u*.2;ctx.save();ctx.beginPath();ctx.rect(a.x,y,w,hh);ctx.clip();
+  ctx.fillStyle='#fff';ctx.fillRect(a.x,y,w,hh);ctx.fillStyle='#e23b3b';
+  for(let i=-2;i<10;i++){ctx.beginPath();ctx.moveTo(a.x+i*w/8,y+hh);ctx.lineTo(a.x+i*w/8+w/16,y+hh);ctx.lineTo(a.x+i*w/8+w/16+hh,y);ctx.lineTo(a.x+i*w/8+hh,y);ctx.fill();}
+  ctx.restore();
+}
+function drawHigh(o){
+  const a=P(o.lane-.46,o.z),b=P(o.lane+.46,o.z),u=LW*a.s,w=b.x-a.x;
+  ctx.fillStyle='#4a4a58';ctx.fillRect(a.x,a.y-u*1.05,w*.07,u*1.05);ctx.fillRect(b.x-w*.07,a.y-u*1.05,w*.07,u*1.05);
+  const y=a.y-u*.95,hh=u*.24;ctx.save();ctx.beginPath();ctx.rect(a.x,y,w,hh);ctx.clip();
+  ctx.fillStyle='#ffd35c';ctx.fillRect(a.x,y,w,hh);ctx.fillStyle='#2a2a33';
+  for(let i=-2;i<10;i++){ctx.beginPath();ctx.moveTo(a.x+i*w/7,y+hh);ctx.lineTo(a.x+i*w/7+w/14,y+hh);ctx.lineTo(a.x+i*w/7+w/14+hh,y);ctx.lineTo(a.x+i*w/7+hh,y);ctx.fill();}
+  ctx.restore();
+}
+function drawFish(o){
+  if(o.z<-.5)return;const p=P(o.lane,o.z),u=LW*p.s,y=p.y-u*(o.y>1?o.y:.35)-Math.sin(t*5+o.z)*u*.05;
+  ctx.save();ctx.translate(p.x,y);ctx.scale(Math.cos(t*3+o.z)*u/100,u/100);
+  ctx.fillStyle='#ffc93c';ctx.beginPath();ctx.ellipse(0,0,16,10,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(26,-10);ctx.lineTo(26,10);ctx.fill();
+  ctx.fillStyle='#fff3c0';ctx.beginPath();ctx.ellipse(-5,-3,6,3,0,0,7);ctx.fill();
+  ctx.fillStyle='#2a1840';ctx.beginPath();ctx.arc(-9,-2,2,0,7);ctx.fill();ctx.restore();
+}
+
+function fluff(cx0,cy0,rx,ry,n,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(cx0,cy0,rx,ry,0,0,7);ctx.fill();
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2;ctx.beginPath();ctx.arc(cx0+Math.cos(a)*rx,cy0+Math.sin(a)*ry,r,0,7);ctx.fill();}}
+
+function drawLily(){
+  const p=P(pl.x,0),u=LW*p.s,k=u/100,air=pl.y>0,duck=pl.duck>0;
+  // shadow
+  ctx.fillStyle='rgba(20,10,30,.35)';ctx.beginPath();ctx.ellipse(p.x,p.y,30*k*(1-pl.y*.4),8*k,0,0,7);ctx.fill();
+  ctx.save();ctx.translate(p.x,p.y-pl.y*u*1.6);ctx.scale(k,k);
+  const run=state==='play'&&!air,ph=Math.sin(t*16),bob=run?Math.abs(ph)*4:0;
+  if(duck)ctx.scale(1.18,.62);
+  ctx.translate(0,-bob);
+  // back paws
+  ctx.fillStyle='#7f8aa1';
+  ctx.beginPath();ctx.ellipse(-15,-5+(run?ph*5:0),9,7,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(15,-5-(run?ph*5:0),9,7,0,0,7);ctx.fill();
+  ctx.fillStyle='#f2a9be';ctx.beginPath();ctx.ellipse(-15,-2+(run?ph*5:0),4,2.5,0,0,7);ctx.ellipse(15,-2-(run?ph*5:0),4,2.5,0,0,7);ctx.fill();
+  // body
+  fluff(0,-33,25,23,16,8,'#9aa5bb');
+  ctx.strokeStyle='#b8c1d3';ctx.lineWidth=2;ctx.lineCap='round';
+  for(const [x,y] of[[-12,-40],[8,-30],[-4,-22],[12,-44]]){ctx.beginPath();ctx.arc(x,y,6,3.6,5.2);ctx.stroke();}
+  // tail
+  const sw=Math.sin(t*7)*.6;
+  for(let i=0;i<12;i++){const f=i/11,ang=-1.6+sw*f;ctx.fillStyle=i>8?'#b3bccf':'#8e99b0';
+    ctx.beginPath();ctx.arc(Math.cos(ang)*f*30+sw*f*f*30,-24-f*46+Math.sin(f*3)*6,12-f*3,0,7);ctx.fill();}
+  // collar
+  ctx.strokeStyle='#ff6fa3';ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,-62,15,.25,Math.PI-.25);ctx.stroke();
+  // head
+  ctx.fillStyle='#8a95ab';
+  ctx.beginPath();ctx.moveTo(-20,-74);ctx.lineTo(-15,-98);ctx.lineTo(-3,-84);ctx.fill();
+  ctx.beginPath();ctx.moveTo(20,-74);ctx.lineTo(15,-98);ctx.lineTo(3,-84);ctx.fill();
+  fluff(0,-70,18,15,12,7,'#a3adc2');
+  ctx.fillStyle='#b8c1d3';ctx.beginPath();ctx.arc(-17,-66,6,0,7);ctx.arc(17,-66,6,0,7);ctx.fill();
+  ctx.restore();
+}
+
+function draw(dt){
+  if(!W)return;geo();
+  ctx.save();
+  if(shake>0){shake-=dt;ctx.translate((Math.random()-.5)*14*shake,(Math.random()-.5)*14*shake);}
+  drawBg();
+  const list=objs.slice().sort((a,b)=>b.z-a.z);let drawn=false;
+  for(const o of list){
+    if(!drawn&&o.z<0){drawLily();drawn=true;}
+    ctx.globalAlpha=Math.max(0,Math.min(1,(ZFAR-o.z)/12));
+    if(o.type==='train')drawTrain(o);else if(o.type==='low')drawLow(o);else if(o.type==='high')drawHigh(o);else drawFish(o);
+    ctx.globalAlpha=1;
+  }
+  if(!drawn)drawLily();
+  ctx.restore();
+}
+
+let last=0;
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(state==='play')update(dt);draw(dt);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+// ---------- input ----------
+function act(a){if(state!=='play')return;
+  if(a==='l')pl.lane=Math.max(-1,pl.lane-1);
+  if(a==='r')pl.lane=Math.min(1,pl.lane+1);
+  if(a==='u'&&pl.y===0){pl.vy=3.1;pl.duck=0;}
+  if(a==='d'){pl.duck=.65;if(pl.y>0)pl.vy=-7;}
+}
+addEventListener('keydown',e=>{
+  const m={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',ArrowUp:'u',w:'u',W:'u',' ':'u',ArrowDown:'d',s:'d',S:'d'}[e.key];
+  if(m&&state==='play'){e.preventDefault();act(m);}
+});
+let sx=0,sy=0,down=false;
+cv.addEventListener('pointerdown',e=>{down=true;sx=e.clientX;sy=e.clientY;});
+cv.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>28){down=false;act(Math.abs(dx)>Math.abs(dy)?(dx<0?'l':'r'):(dy<0?'u':'d'));}});
+addEventListener('pointerup',()=>{down=false;});
+
+function start(){reset();state='play';$('start').hidden=true;$('over').hidden=true;$('hud').hidden=false;}
+$('play').addEventListener('click',start);
+$('again').addEventListener('click',start);
+document.addEventListener('visibilitychange',()=>{last=performance.now();});
+}
+</script>
+</body>
+</html>
